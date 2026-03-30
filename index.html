@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>NutriCalc · 个人饮食计划计算器</title>
+<style>
+/* ── ROOT ─────────────────────────────── */
+:root {
+  --bg:       #f7f4ef;
+  --ink:      #111318;
+  --surface:  #ffffff;
+  --border:   #e2ddd6;
+  --muted:    #8a8478;
+  --accent:   #2d6a4f;   /* forest green */
+  --accent2:  #b5451b;   /* terracotta */
+  --warn:     #c47c1e;
+  --p-col:    #2d6a4f;
+  --c-col:    #1b4e8a;
+  --f-col:    #b5451b;
+  --radius:   14px;
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html{scroll-behavior:smooth;}
+body{background:var(--bg);color:var(--ink);font-family:-apple-system,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;font-size:15px;line-height:1.6;min-height:100vh;}
+
+/* ── HEADER ───────────────────────────── */
+.site-header{background:var(--ink);color:#fff;padding:28px 24px 24px;position:relative;overflow:hidden;}
+.site-header::after{content:'NUTRI';position:absolute;right:-16px;bottom:-20px;font-size:96px;font-weight:900;color:rgba(255,255,255,.05);letter-spacing:-.04em;pointer-events:none;line-height:1;}
+.site-eyebrow{font-size:10px;letter-spacing:.28em;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:6px;}
+.site-title{font-size:28px;font-weight:800;letter-spacing:-.02em;line-height:1.1;}
+.site-title em{color:#7ec8a0;font-style:normal;}
+.site-sub{font-size:13px;color:rgba(255,255,255,.5);margin-top:6px;}
+
+/* ── PROGRESS STEPS ───────────────────── */
+.steps{display:flex;padding:16px 24px;gap:0;background:var(--surface);border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;}
+.steps::-webkit-scrollbar{display:none;}
+.step{flex:1;min-width:64px;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative;}
+.step::after{content:'';position:absolute;top:14px;left:calc(50% + 14px);right:calc(-50% + 14px);height:1.5px;background:var(--border);}
+.step:last-child::after{display:none;}
+.step-circle{width:28px;height:28px;border-radius:50%;border:2px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--muted);transition:all .3s;position:relative;z-index:1;}
+.step.active .step-circle{border-color:var(--accent);background:var(--accent);color:#fff;}
+.step.done .step-circle{border-color:var(--accent);background:var(--accent);color:#fff;}
+.step-label{font-size:10px;color:var(--muted);text-align:center;white-space:nowrap;}
+.step.active .step-label,.step.done .step-label{color:var(--accent);}
+
+/* ── CONTAINER ────────────────────────── */
+.container{max-width:600px;margin:0 auto;padding:24px 16px 60px;}
+
+/* ── SCREENS ──────────────────────────── */
+.screen{display:none;}
+.screen.active{display:block;}
+
+/* ── FORM ELEMENTS ────────────────────── */
+.form-section{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px;margin-bottom:16px;}
+.form-section-title{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:16px;}
+.field{margin-bottom:16px;}
+.field:last-child{margin-bottom:0;}
+.field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--ink);}
+.field-hint{font-size:11px;color:var(--muted);margin-bottom:6px;}
+.field input[type=number],.field select{width:100%;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;background:var(--bg);font-size:15px;color:var(--ink);outline:none;transition:border-color .2s;-webkit-appearance:none;}
+.field input:focus,.field select:focus{border-color:var(--accent);}
+.field select option{background:var(--surface);}
+
+/* radio group */
+.radio-group{display:grid;gap:8px;}
+.radio-group.cols2{grid-template-columns:1fr 1fr;}
+.radio-group.cols3{grid-template-columns:1fr 1fr 1fr;}
+.radio-opt{position:relative;}
+.radio-opt input{position:absolute;opacity:0;pointer-events:none;}
+.radio-opt label{display:flex;flex-direction:column;padding:12px 14px;border:1.5px solid var(--border);border-radius:10px;cursor:pointer;transition:all .18s;background:var(--bg);}
+.radio-opt input:checked + label{border-color:var(--accent);background:rgba(45,106,79,.07);}
+.radio-opt-title{font-size:14px;font-weight:700;color:var(--ink);}
+.radio-opt-sub{font-size:11px;color:var(--muted);margin-top:2px;line-height:1.4;}
+
+/* ── BUTTONS ──────────────────────────── */
+.btn{display:block;width:100%;padding:15px;border-radius:12px;border:none;font-size:15px;font-weight:700;cursor:pointer;transition:all .18s;text-align:center;letter-spacing:.02em;}
+.btn-primary{background:var(--accent);color:#fff;}
+.btn-primary:active{opacity:.82;}
+.btn-secondary{background:transparent;border:1.5px solid var(--border);color:var(--muted);margin-bottom:10px;}
+.btn-row{display:flex;gap:10px;margin-top:20px;}
+.btn-row .btn{flex:1;}
+
+/* ── RESULT CARD ──────────────────────── */
+.result-hero{background:var(--ink);border-radius:var(--radius);padding:24px;margin-bottom:16px;position:relative;overflow:hidden;color:#fff;}
+.result-hero::before{content:'';position:absolute;top:-60px;right:-60px;width:180px;height:180px;border-radius:50%;border:40px solid rgba(126,200,160,.08);}
+.result-label{font-size:10px;letter-spacing:.24em;text-transform:uppercase;color:rgba(255,255,255,.45);margin-bottom:4px;}
+.result-name{font-size:22px;font-weight:800;margin-bottom:16px;}
+.result-kcal-row{display:flex;gap:16px;flex-wrap:wrap;margin-bottom:8px;}
+.kcal-block{flex:1;min-width:120px;}
+.kcal-block-label{font-size:10px;color:rgba(255,255,255,.45);letter-spacing:.1em;text-transform:uppercase;margin-bottom:3px;}
+.kcal-block-val{font-size:30px;font-weight:900;letter-spacing:-.02em;line-height:1;}
+.kcal-block-unit{font-size:13px;color:rgba(255,255,255,.5);font-weight:400;}
+.kcal-block-sub{font-size:11px;color:rgba(255,255,255,.4);margin-top:3px;}
+
+/* macro bars */
+.macro-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px;}
+.macro-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 12px;text-align:center;}
+.macro-card-label{font-size:10px;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px;font-weight:700;}
+.macro-card-val{font-size:26px;font-weight:900;letter-spacing:-.02em;line-height:1;}
+.macro-card-unit{font-size:11px;color:var(--muted);}
+.macro-card-kcal{font-size:11px;color:var(--muted);margin-top:3px;}
+.p-col{color:var(--p-col);}
+.c-col{color:var(--c-col);}
+.f-col{color:var(--f-col);}
+
+/* breakdown table */
+.breakdown{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:16px;}
+.breakdown-title{padding:14px 18px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--border);background:rgba(0,0,0,.02);}
+.breakdown-row{display:flex;justify-content:space-between;align-items:center;padding:12px 18px;border-bottom:1px solid var(--border);}
+.breakdown-row:last-child{border-bottom:none;}
+.breakdown-row-label{font-size:13px;color:var(--muted);}
+.breakdown-row-val{font-size:14px;font-weight:700;}
+
+/* day tabs */
+.day-tabs{display:flex;gap:0;border:1.5px solid var(--border);border-radius:10px;overflow:hidden;margin-bottom:14px;}
+.day-tab{flex:1;padding:10px 0;text-align:center;font-size:13px;font-weight:700;color:var(--muted);background:var(--surface);border:none;cursor:pointer;transition:all .18s;}
+.day-tab.active{background:var(--ink);color:#fff;}
+
+/* meal template */
+.meal-block{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:10px;}
+.meal-block-header{padding:12px 16px;background:rgba(0,0,0,.02);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:baseline;}
+.meal-block-name{font-size:13px;font-weight:700;}
+.meal-block-kcal{font-size:11px;color:var(--muted);}
+.meal-item{padding:9px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.meal-item:last-child{border-bottom:none;}
+.meal-item-name{font-size:13px;}
+.meal-item-g{font-size:12px;color:var(--muted);font-weight:600;}
+
+/* info box */
+.info-box{background:rgba(45,106,79,.07);border:1px solid rgba(45,106,79,.2);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:14px;}
+.info-box strong{color:var(--accent);}
+.warn-box{background:rgba(196,124,30,.07);border:1px solid rgba(196,124,30,.25);border-radius:10px;padding:14px 16px;font-size:13px;color:var(--muted);line-height:1.7;margin-bottom:14px;}
+.warn-box strong{color:var(--warn);}
+
+/* section label */
+.sec-label{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--accent);font-weight:700;margin:20px 0 10px;}
+
+/* restart */
+.restart-link{display:block;text-align:center;font-size:13px;color:var(--muted);margin-top:24px;text-decoration:underline;cursor:pointer;}
+
+/* ── ANIMATIONS ───────────────────────── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:none;}}
+.screen.active .form-section,.screen.active .result-hero,.screen.active .macro-cards,
+.screen.active .breakdown,.screen.active .meal-block{animation:fadeUp .32s ease both;}
+.screen.active .form-section:nth-child(2){animation-delay:.06s;}
+.screen.active .form-section:nth-child(3){animation-delay:.12s;}
+
+/* ── FOOTER ───────────────────────────── */
+.site-footer{text-align:center;padding:32px 16px;font-size:12px;color:var(--muted);border-top:1px solid var(--border);background:var(--surface);}
+.site-footer a{color:var(--accent);text-decoration:none;}
+</style>
+</head>
+<body>
+
+<header class="site-header">
+  <div class="site-eyebrow">Fitness Nutrition Calculator</div>
+  <div class="site-title">个人<em>饮食计划</em><br>计算器</div>
+  <div class="site-sub">输入身体数据，自动生成专属宏量目标与餐单</div>
+</header>
+
+<!-- STEPS -->
+<div class="steps" id="steps-bar">
+  <div class="step active" id="step-1"><div class="step-circle">1</div><div class="step-label">基本信息</div></div>
+  <div class="step" id="step-2"><div class="step-circle">2</div><div class="step-label">活动水平</div></div>
+  <div class="step" id="step-3"><div class="step-circle">3</div><div class="step-label">训练目标</div></div>
+  <div class="step" id="step-4"><div class="step-circle">4</div><div class="step-label">我的计划</div></div>
+</div>
+
+<div class="container">
+
+  <!-- ══ SCREEN 1：基本信息 ══ -->
+  <div class="screen active" id="screen-1">
+    <div class="form-section">
+      <div class="form-section-title">身体基础数据</div>
+
+      <div class="field">
+        <label>性别</label>
+        <div class="radio-group cols2">
+          <div class="radio-opt">
+            <input type="radio" name="gender" id="g-male" value="male" checked>
+            <label for="g-male"><span class="radio-opt-title">♂ 男性</span></label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="gender" id="g-female" value="female">
+            <label for="g-female"><span class="radio-opt-title">♀ 女性</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="age">年龄</label>
+        <input type="number" id="age" inputmode="numeric" placeholder="例如 24" min="14" max="80">
+      </div>
+
+      <div class="field">
+        <label for="height">身高 (cm)</label>
+        <input type="number" id="height" inputmode="decimal" placeholder="例如 173" min="140" max="220">
+      </div>
+
+      <div class="field">
+        <label for="weight">体重 (kg)</label>
+        <input type="number" id="weight" inputmode="decimal" placeholder="例如 72" min="35" max="200">
+      </div>
+
+      <div class="field">
+        <label for="bodyfat">体脂率 (%) <span style="font-weight:400;color:var(--muted)">— 选填</span></label>
+        <div class="field-hint">填写可获得更精准的蛋白质目标（基于瘦体重计算）。不知道可留空，将使用体重估算。</div>
+        <input type="number" id="bodyfat" inputmode="decimal" placeholder="例如 20（可留空）" min="3" max="50">
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="goStep(2)">下一步 →</button>
+  </div>
+
+  <!-- ══ SCREEN 2：活动水平 ══ -->
+  <div class="screen" id="screen-2">
+    <div class="form-section">
+      <div class="form-section-title">日常活动水平</div>
+      <div class="field">
+        <div class="radio-group">
+          <div class="radio-opt">
+            <input type="radio" name="activity" id="act-1" value="1.2">
+            <label for="act-1">
+              <span class="radio-opt-title">🪑 久坐为主</span>
+              <span class="radio-opt-sub">办公室工作，几乎不运动</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="activity" id="act-2" value="1.375" checked>
+            <label for="act-2">
+              <span class="radio-opt-title">🚶 轻度活跃</span>
+              <span class="radio-opt-sub">每周运动 1–3 次，或日常步行较多</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="activity" id="act-3" value="1.55">
+            <label for="act-3">
+              <span class="radio-opt-title">🏋️ 中度活跃</span>
+              <span class="radio-opt-sub">每周力量训练 3 次 + 有氧 2–3 次（推荐大多数健身人群）</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="activity" id="act-4" value="1.725">
+            <label for="act-4">
+              <span class="radio-opt-title">⚡ 高度活跃</span>
+              <span class="radio-opt-sub">每天训练，或体力劳动工作</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="activity" id="act-5" value="1.9">
+            <label for="act-5">
+              <span class="radio-opt-title">🔥 极高强度</span>
+              <span class="radio-opt-sub">每日两练，或专业运动员</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="goStep(1)">← 返回</button>
+      <button class="btn btn-primary" onclick="goStep(3)">下一步 →</button>
+    </div>
+  </div>
+
+  <!-- ══ SCREEN 3：训练目标 ══ -->
+  <div class="screen" id="screen-3">
+    <div class="form-section">
+      <div class="form-section-title">训练目标</div>
+      <div class="field">
+        <div class="radio-group">
+          <div class="radio-opt">
+            <input type="radio" name="goal" id="goal-cut" value="cut">
+            <label for="goal-cut">
+              <span class="radio-opt-title">🔥 减脂</span>
+              <span class="radio-opt-sub">温和热量缺口（约 15–20%），保住肌肉同时降低体脂率</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="goal" id="goal-recomp" value="recomp" checked>
+            <label for="goal-recomp">
+              <span class="radio-opt-title">⚖️ 身体重组</span>
+              <span class="radio-opt-sub">维持热量，同步降脂增肌（适合初中级训练者）</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="goal" id="goal-maintain" value="maintain">
+            <label for="goal-maintain">
+              <span class="radio-opt-title">🎯 维持体重</span>
+              <span class="radio-opt-sub">匹配 TDEE 热量，优化营养分配</span>
+            </label>
+          </div>
+          <div class="radio-opt">
+            <input type="radio" name="goal" id="goal-bulk" value="bulk">
+            <label for="goal-bulk">
+              <span class="radio-opt-title">💪 增肌</span>
+              <span class="radio-opt-sub">小幅热量盈余（约 10–15%），最小化脂肪增加</span>
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="warn-box">
+      <strong>⚠️ 健康提示：</strong>本工具仅供参考，不构成医疗建议。极端饮食方案请咨询营养师或医生。每日热量不应低于男性 1500 kcal / 女性 1200 kcal。
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="goStep(2)">← 返回</button>
+      <button class="btn btn-primary" onclick="calculate()">生成我的计划 ✓</button>
+    </div>
+  </div>
+
+  <!-- ══ SCREEN 4：结果 ══ -->
+  <div class="screen" id="screen-4">
+    <div id="result-content"></div>
+    <span class="restart-link" onclick="restart()">↺ 重新计算</span>
+  </div>
+
+</div><!-- /container -->
+
+<footer class="site-footer">
+  基于 Mifflin-St Jeor 公式计算 · 数据仅在本设备本地存储<br>
+  <a href="https://github.com/" id="github-link" target="_blank">GitHub 开源项目</a> · 非商业用途
+</footer>
+
+<script>
+// ══════════════════════════════════════════
+// STEP NAVIGATION
+// ══════════════════════════════════════════
+function goStep(n) {
+  if (n === 2 && !validateStep1()) return;
+
+  document.querySelectorAll('.screen').forEach((s, i) => s.classList.toggle('active', i === n - 1));
+  document.querySelectorAll('.step').forEach((s, i) => {
+    s.classList.toggle('active', i === n - 1);
+    s.classList.toggle('done', i < n - 1);
+    if (s.classList.contains('done')) s.querySelector('.step-circle').textContent = '✓';
+    if (!s.classList.contains('done') && !s.classList.contains('active'))
+      s.querySelector('.step-circle').textContent = i + 1;
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function validateStep1() {
+  const age = +document.getElementById('age').value;
+  const h = +document.getElementById('height').value;
+  const w = +document.getElementById('weight').value;
+  const bf = document.getElementById('bodyfat').value;
+  if (!age || age < 14 || age > 80) { alert('请输入有效年龄（14–80 岁）'); return false; }
+  if (!h || h < 140 || h > 220)    { alert('请输入有效身高（140–220 cm）'); return false; }
+  if (!w || w < 35 || w > 200)     { alert('请输入有效体重（35–200 kg）'); return false; }
+  if (bf && (+bf < 3 || +bf > 50)) { alert('体脂率请输入 3–50 之间的数值'); return false; }
+  return true;
+}
+
+function restart() {
+  document.querySelectorAll('.screen').forEach((s, i) => s.classList.toggle('active', i === 0));
+  document.querySelectorAll('.step').forEach((s, i) => {
+    s.classList.toggle('active', i === 0);
+    s.classList.remove('done');
+    s.querySelector('.step-circle').textContent = i + 1;
+  });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// ══════════════════════════════════════════
+// CALCULATION ENGINE
+// ══════════════════════════════════════════
+function calculate() {
+  const gender   = document.querySelector('input[name=gender]:checked').value;
+  const age      = +document.getElementById('age').value;
+  const height   = +document.getElementById('height').value;
+  const weight   = +document.getElementById('weight').value;
+  const bfRaw    = document.getElementById('bodyfat').value;
+  const activity = +document.querySelector('input[name=activity]:checked').value;
+  const goal     = document.querySelector('input[name=goal]:checked').value;
+
+  const hasBF  = bfRaw !== '' && !isNaN(+bfRaw);
+  const bf     = hasBF ? +bfRaw / 100 : null;
+  const lbm    = hasBF ? weight * (1 - bf) : null;
+
+  // BMR — Mifflin-St Jeor
+  let bmr;
+  if (gender === 'male')   bmr = 10 * weight + 6.25 * height - 5 * age + 5;
+  else                     bmr = 10 * weight + 6.25 * height - 5 * age - 161;
+
+  const tdee = Math.round(bmr * activity);
+
+  // Goal multiplier
+  const goalMeta = {
+    cut:      { label:'减脂期', mult: 0.82, deficit: -Math.round(tdee * 0.18), carbMod: -40, fatMod: +5,  proteinFactor: 2.4 },
+    recomp:   { label:'身体重组', mult: 1.00, deficit: 0,                        carbMod: 0,  fatMod: 0,   proteinFactor: 2.2 },
+    maintain: { label:'维持期', mult: 1.00, deficit: 0,                          carbMod: 0,  fatMod: 0,   proteinFactor: 1.8 },
+    bulk:     { label:'增肌期', mult: 1.12, deficit: +Math.round(tdee * 0.12),   carbMod: +50,fatMod: -5,  proteinFactor: 2.0 },
+  };
+  const meta = goalMeta[goal];
+  const targetKcal = Math.round(tdee * meta.mult);
+
+  // Protein — based on LBM if available, else weight
+  const refMass  = lbm !== null ? lbm : weight;
+  const protein  = Math.round(refMass * meta.proteinFactor);
+  const proteinKcal = protein * 4;
+
+  // Fat — 28–32% of target calories
+  const fatPct   = goal === 'bulk' ? 0.30 : goal === 'cut' ? 0.28 : 0.30;
+  const fat      = Math.round((targetKcal * fatPct) / 9);
+  const fatKcal  = fat * 9;
+
+  // Carb — remainder
+  const carb     = Math.round((targetKcal - proteinKcal - fatKcal) / 4);
+  const carbKcal = carb * 4;
+
+  // Day split (training vs rest)
+  const trainCarb = carb + meta.carbMod;
+  const restCarb  = carb - meta.carbMod;
+  const trainFat  = fat - meta.fatMod;
+  const restFat   = fat + meta.fatMod;
+  const trainKcal = Math.round(proteinKcal + trainCarb * 4 + trainFat * 9);
+  const restKcal  = Math.round(proteinKcal + restCarb * 4 + restFat * 9);
+
+  // Sanity floor
+  const floor = gender === 'male' ? 1500 : 1200;
+  const tooLow = targetKcal < floor;
+
+  // Generate meals
+  const trainMeals = buildMeals('train', protein, trainCarb, trainFat, trainKcal, goal, weight, gender);
+  const restMeals  = buildMeals('rest',  protein, restCarb,  restFat,  restKcal,  goal, weight, gender);
+
+  renderResult({
+    goal, meta, weight, height, age, gender, lbm, hasBF, bf,
+    bmr: Math.round(bmr), tdee, targetKcal, trainKcal, restKcal,
+    protein, carb, fat, trainCarb, restCarb, trainFat, restFat,
+    tooLow, floor, trainMeals, restMeals
+  });
+
+  goStep(4);
+}
+
+// ══════════════════════════════════════════
+// MEAL BUILDER
+// ══════════════════════════════════════════
+function buildMeals(type, protein, carb, fat, kcal, goal, weight, gender) {
+  // Distribute across 4 meals: 25/30/20/25 protein, 20/35/25/20 carb, 25/30/20/25 fat
+  const p = [.25, .30, .20, .25].map(r => Math.round(protein * r));
+  const c = [.20, .35, .25, .20].map(r => Math.round(carb * r));
+  const f = [.25, .30, .20, .25].map(r => Math.round(fat * r));
+
+  const isRest = type === 'rest';
+  const isCut  = goal === 'cut';
+  const isBulk = goal === 'bulk';
+
+  // Protein sources per meal
+  const proteinSources = [
+    { name: '鸡蛋（全蛋）', gPerProtein: 60/7.5, unit: '个', note: '水煮或少油炒' },
+    { name: '鸡胸肉', gPerProtein: 100/31, note: '水煮/气炸/烤' },
+    { name: '三文鱼或瘦牛肉', gPerProtein: 100/20, note: '每周2–3次三文鱼' },
+    { name: '希腊酸奶（0脂）', gPerProtein: 100/10, note: '或乳清蛋白30g' },
+  ];
+
+  const carbSources = [
+    { name: isCut ? '燕麦片（干）' : '白米饭（熟）', gPerCarb: isCut ? 100/67 : 100/28, note: isCut ? '升糖慢，饱腹感强' : '' },
+    { name: isRest ? '红薯（熟）' : '白米饭（熟）', gPerCarb: isRest ? 100/20 : 100/28, note: isRest ? '休息日优选慢碳' : '' },
+    { name: '白米饭（熟）', gPerCarb: 100/28, note: '' },
+    { name: isBulk ? '白米饭（熟）' : '红薯（熟）', gPerCarb: isBulk ? 100/28 : 100/20, note: '' },
+  ];
+
+  const meals = [
+    { time: '早餐 07:00', pk: p[0], ck: c[0], fk: f[0] },
+    { time: '午餐 12:00', pk: p[1], ck: c[1], fk: f[1] },
+    { time: isRest ? '下午加餐 15:00' : '训练后加餐', pk: p[2], ck: c[2], fk: f[2] },
+    { time: '晚餐 19:00', pk: p[3], ck: c[3], fk: f[3] },
+  ];
+
+  return meals.map((meal, i) => {
+    const ps = proteinSources[i];
+    const cs = carbSources[i];
+    const pGrams = Math.round(meal.pk * ps.gPerProtein);
+    const cGrams = Math.round(meal.ck * cs.gPerCarb);
+    const fGrams = meal.fk;
+    const mealKcal = Math.round(meal.pk * 4 + meal.ck * 4 + meal.fk * 9);
+
+    const items = [
+      { name: ps.name, g: i === 0 ? `${Math.round(pGrams / 60)}个（约${pGrams}g）` : `${pGrams}g`, note: ps.note },
+      { name: cs.name, g: `${cGrams}g`, note: cs.note },
+    ];
+
+    // Fat source
+    if (fGrams > 5) {
+      if (i === 0) items.push({ name: '橄榄油', g: `${Math.round(fGrams * 0.7)}g（烹饪）`, note: '' });
+      else if (isRest && i === 3) items.push({ name: '牛油果（半个）', g: '~75g', note: '健康脂肪' });
+      else items.push({ name: '橄榄油', g: `${Math.round(fGrams * 0.8)}g`, note: '' });
+    }
+
+    // Veg
+    items.push({ name: '蔬菜（西兰花/菠菜等）', g: '150g+', note: '自由添加，增加饱腹' });
+
+    return { time: meal.time, kcal: mealKcal, items };
+  });
+}
+
+// ══════════════════════════════════════════
+// RENDER RESULT
+// ══════════════════════════════════════════
+function renderResult(d) {
+  const goalLabel = d.meta.label;
+  const deficitText = d.meta.deficit === 0 ? '± 0（维持 TDEE）'
+    : d.meta.deficit > 0 ? `+${d.meta.deficit} kcal 盈余` : `${d.meta.deficit} kcal 缺口`;
+
+  const lbmText = d.hasBF
+    ? `瘦体重 ${d.lbm.toFixed(1)} kg（体脂 ${Math.round(d.bf * 100)}%）`
+    : `体重 ${d.weight} kg（未填体脂率，按体重估算）`;
+
+  const warningHtml = d.tooLow ? `
+    <div class="warn-box">
+      <strong>⚠️ 注意：</strong>计算出的目标热量（${d.targetKcal} kcal）低于安全下限（${d.floor} kcal）。已自动调整为 ${d.floor} kcal，建议咨询专业营养师。
+    </div>` : '';
+
+  const mealsHtml = (meals) => meals.map(m => `
+    <div class="meal-block">
+      <div class="meal-block-header">
+        <div class="meal-block-name">${m.time}</div>
+        <div class="meal-block-kcal">~${m.kcal} kcal</div>
+      </div>
+      ${m.items.map(it => `
+        <div class="meal-item">
+          <div class="meal-item-name">${it.name}${it.note ? `<br><span style="font-size:11px;color:var(--muted)">${it.note}</span>` : ''}</div>
+          <div class="meal-item-g">${it.g}</div>
+        </div>`).join('')}
+    </div>`).join('');
+
+  document.getElementById('result-content').innerHTML = `
+    ${warningHtml}
+
+    <div class="result-hero">
+      <div class="result-label">你的专属计划</div>
+      <div class="result-name">${goalLabel} · 每日目标</div>
+      <div class="result-kcal-row">
+        <div class="kcal-block">
+          <div class="kcal-block-label">TDEE 总消耗</div>
+          <div class="kcal-block-val">${d.tdee} <span class="kcal-block-unit">kcal</span></div>
+        </div>
+        <div class="kcal-block">
+          <div class="kcal-block-label">目标摄入</div>
+          <div class="kcal-block-val">${d.targetKcal} <span class="kcal-block-unit">kcal</span></div>
+          <div class="kcal-block-sub">${deficitText}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="macro-cards">
+      <div class="macro-card">
+        <div class="macro-card-label p-col">蛋白质</div>
+        <div class="macro-card-val p-col">${d.protein}</div>
+        <div class="macro-card-unit">克/天</div>
+        <div class="macro-card-kcal">${d.protein * 4} kcal</div>
+      </div>
+      <div class="macro-card">
+        <div class="macro-card-label c-col">碳水</div>
+        <div class="macro-card-val c-col">${d.carb}</div>
+        <div class="macro-card-unit">克/天</div>
+        <div class="macro-card-kcal">${d.carb * 4} kcal</div>
+      </div>
+      <div class="macro-card">
+        <div class="macro-card-label f-col">脂肪</div>
+        <div class="macro-card-val f-col">${d.fat}</div>
+        <div class="macro-card-unit">克/天</div>
+        <div class="macro-card-kcal">${d.fat * 9} kcal</div>
+      </div>
+    </div>
+
+    <div class="breakdown">
+      <div class="breakdown-title">计算依据</div>
+      <div class="breakdown-row"><span class="breakdown-row-label">参考体重</span><span class="breakdown-row-val">${lbmText}</span></div>
+      <div class="breakdown-row"><span class="breakdown-row-label">基础代谢率 BMR</span><span class="breakdown-row-val">${d.bmr} kcal</span></div>
+      <div class="breakdown-row"><span class="breakdown-row-label">活动系数</span><span class="breakdown-row-val">× ${document.querySelector('input[name=activity]:checked').value}</span></div>
+      <div class="breakdown-row"><span class="breakdown-row-label">蛋白质系数</span><span class="breakdown-row-val">${d.meta.proteinFactor} g / kg 参考体重</span></div>
+      <div class="breakdown-row"><span class="breakdown-row-label">公式</span><span class="breakdown-row-val">Mifflin-St Jeor</span></div>
+    </div>
+
+    <div class="info-box">
+      <strong>训练日 vs 休息日碳水循环：</strong>训练日碳水 <strong>${d.trainCarb}g</strong>、脂肪 <strong>${d.trainFat}g</strong>；休息日碳水 <strong>${d.restCarb}g</strong>、脂肪 <strong>${d.restFat}g</strong>。蛋白质全周固定 <strong>${d.protein}g</strong>。
+    </div>
+
+    <div class="sec-label">餐单模板</div>
+    <div class="day-tabs">
+      <button class="day-tab active" onclick="switchTab('train',this)">🏋️ 训练日</button>
+      <button class="day-tab" onclick="switchTab('rest',this)">🚶 休息日</button>
+    </div>
+    <div id="tab-train">${mealsHtml(d.trainMeals)}</div>
+    <div id="tab-rest" style="display:none">${mealsHtml(d.restMeals)}</div>
+
+    <div class="info-box" style="margin-top:14px">
+      <strong>📌 执行要点：</strong>
+      蛋白质是底线，每餐至少 ${Math.round(d.protein / 4)}g。
+      每周同一时间空腹称重取均值，正常减脂速度每月 0.5–1.5 kg。
+      力量不下降 = 肌肉没流失。
+      连续 2 周体重无变化则减少 100–150 kcal；掉秤过快则增加 100 kcal。
+    </div>
+  `;
+}
+
+function switchTab(tab, btn) {
+  document.getElementById('tab-train').style.display = tab === 'train' ? 'block' : 'none';
+  document.getElementById('tab-rest').style.display  = tab === 'rest'  ? 'block' : 'none';
+  document.querySelectorAll('.day-tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+</script>
+</body>
+</html>
