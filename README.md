@@ -2,7 +2,7 @@
 
 > 输入身体数据，自动生成专属宏量目标与每日餐单模板。
 
-**[🚀 在线体验 →](https://your-username.github.io/nutri-calc/)**
+**[🚀 在线体验 →](https://fe1ix-deng.github.io/nutri-calc/)**
 
 ---
 
